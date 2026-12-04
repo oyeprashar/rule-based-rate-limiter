@@ -22,10 +22,11 @@ from collections import deque, defaultdict
 
 class Filter:
 
-    def __init__(self, timeWindow, maxRequestLimit):
+    def __init__(self, timeWindow, maxRequestLimit, operator):
         self.requestQueueMap = defaultdict(deque)
         self.timeWindow = timeWindow
         self.maxRequestLimit = maxRequestLimit
+        self.operator = operator
 
     def getCurrentRequestQueue(self, criteriaValue):
         return self.requestQueueMap[criteriaValue]
@@ -57,7 +58,7 @@ class Filter:
         if len(requestQueue) == self.maxRequestLimit:
             return False
 
-        requestQueue.append(requestQueue)
+        requestQueue.append(request)
         return True
 
 class FirstNameFilter(Filter):
@@ -84,19 +85,21 @@ class IPFilter(Filter):
         return request.ip
 
 
-def FilterFactory(type,timeWindow, maxRequestLimit):
+def FilterFactory(type,timeWindow, maxRequestLimit, operator):
+
+    # TODO : add param validation
 
     if type == "first_name":
-        return FirstNameFilter(timeWindow, maxRequestLimit)
+        return FirstNameFilter(timeWindow, maxRequestLimit, operator)
 
     elif type == "last_name":
-        return FirstNameFilter(timeWindow, maxRequestLimit)
+        return FirstNameFilter(timeWindow, maxRequestLimit, operator)
 
     elif type == " country":
-        return LastNameFilter(timeWindow, maxRequestLimit)
+        return LastNameFilter(timeWindow, maxRequestLimit, operator)
 
     elif type == "ip":
-        return IPFilter(timeWindow, maxRequestLimit)
+        return IPFilter(timeWindow, maxRequestLimit, operator)
 
     else:
         raise ValueError("invalid type")
