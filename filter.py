@@ -8,98 +8,81 @@
     The main coding challenge was supporting multiple filtering criteria within a
     configurable rule-evaluation system.
 """
-
+from abc import abstractmethod
 
 """
 Ratelimiting rule : in last x seconds, allow y number of requests
 """
 
 
-
-from abc import abstractmethod
-from collections import deque, defaultdict
-
-
 class Filter:
 
-    def __init__(self, timeWindow, maxRequestLimit, operator):
-        self.requestQueueMap = defaultdict(deque)
-        self.timeWindow = timeWindow
+    def __init__(self, maxRequestLimit, operator, filterValue):
         self.maxRequestLimit = maxRequestLimit
         self.operator = operator
+        self.filterValue = filterValue
 
-    def getCurrentRequestQueue(self, criteriaValue):
-        return self.requestQueueMap[criteriaValue]
-
-    def evict(self, currentTimestamp, criteriaValue):
-        requestQueue = self.getCurrentRequestQueue(criteriaValue)
-        while requestQueue:
-            if currentTimestamp - requestQueue[0].timestamp >= self.timeWindow:
-                requestQueue.popleft()
-            else:
-                break
+    def isApplicable(self, request):
+        return self.extractCriteriaValue(request) == self.filterValue
 
     @abstractmethod
-    def getCriteriaValue(self, request):
-        """
-        example : extract name/ip/etc from the request and return it
-        """
+    def extractCriteriaValue(self, request):
         pass
 
-    def apply(self, request):
+    def apply(self, request, requestQueue):
 
-        criteriaValue = self.getCriteriaValue(request)
+        # if not self.isApplicable(request):
+        #     return True
 
-        if criteriaValue is None:
+        totalRequestWithFilterValue = 0
+        for currentRequest in requestQueue:
+
+            if self.extractCriteriaValue(currentRequest) == self.filterValue:
+                totalRequestWithFilterValue += 1
+
+        if totalRequestWithFilterValue >= self.maxRequestLimit:
             return False
 
-        self.evict(request.timestamp, criteriaValue)
-        requestQueue = self.getCurrentRequestQueue(criteriaValue)
-        if len(requestQueue) == self.maxRequestLimit:
-            return False
-
-        requestQueue.append(request)
         return True
+
 
 class FirstNameFilter(Filter):
 
-    def getCriteriaValue(self, request):
+    def extractCriteriaValue(self, request):
         return request.first_name
-
 
 class LastNameFilter(Filter):
 
-    def getCriteriaValue(self, request):
+    def extractCriteriaValue(self, request):
         return request.last_name
-
 
 class CountryFilter(Filter):
 
-    def getCriteriaValue(self, request):
+    def extractCriteriaValue(self, request):
         return request.country
 
 
 class IPFilter(Filter):
 
-    def getCriteriaValue(self, request):
+    def extractCriteriaValue(self, request):
         return request.ip
 
 
-def FilterFactory(type,timeWindow, maxRequestLimit, operator):
+def FilterFactory(type, maxRequestLimit, operator, filterValue):
 
     # TODO : add param validation
 
     if type == "first_name":
-        return FirstNameFilter(timeWindow, maxRequestLimit, operator)
+        return FirstNameFilter(maxRequestLimit, operator, filterValue)
 
     elif type == "last_name":
-        return FirstNameFilter(timeWindow, maxRequestLimit, operator)
+        return LastNameFilter(maxRequestLimit, operator, filterValue)
 
-    elif type == " country":
-        return LastNameFilter(timeWindow, maxRequestLimit, operator)
+    elif type == "country":
+        return CountryFilter(maxRequestLimit, operator, filterValue)
 
     elif type == "ip":
-        return IPFilter(timeWindow, maxRequestLimit, operator)
+        return IPFilter(maxRequestLimit, operator, filterValue)
 
     else:
         raise ValueError("invalid type")
