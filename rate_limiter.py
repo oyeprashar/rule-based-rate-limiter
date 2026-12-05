@@ -15,15 +15,30 @@ class RateLimiter():
 
 
     def __init__(self, windowSizeInSeconds):
-        self.filter_dict = {}
+        self.filterDict = {}
         self.requestQueue = deque([])
         self.windowSizeInSeconds = windowSizeInSeconds
 
+    def decrementFiltersCounters(self, request):
+
+        for filterName in self.filterDict:
+
+            if self.filterDict[filterName].isApplicable(request):
+                self.filterDict[filterName].requestInWindow -= 1
+
+
+    def incrementFiltersCounters(self, request):
+
+        for filterName in self.filterDict:
+
+            if self.filterDict[filterName].isApplicable(request):
+                self.filterDict[filterName].requestInWindow += 1
 
     def evict(self, currentTimestamp):
         while self.requestQueue:
             if currentTimestamp - self.requestQueue[0].timestamp >= self.windowSizeInSeconds:
-                self.requestQueue.popleft()
+                evictedRequest = self.requestQueue.popleft()
+                self.decrementFiltersCounters(evictedRequest)
             else:
                 break
 
@@ -39,17 +54,15 @@ class RateLimiter():
         # assuming this timestamp is the latest
         self.evict(request.timestamp)
 
-        if len(self.filter_dict) == 0:
+        if len(self.filterDict) == 0:
             raise Exception("no filters to apply")
 
 
         res = None
-        for filter_name in self.filter_dict:
+        for filter_name in self.filterDict:
 
-            filter = self.filter_dict[filter_name]
-            currRes = filter.apply(request, self.requestQueue)
-
-            ## BUG : filter that does not match should be skipped
+            filter = self.filterDict[filter_name]
+            currRes = filter.apply()
 
             if  not filter.isApplicable(request):
                 continue
@@ -65,14 +78,16 @@ class RateLimiter():
             print(filter_name,"was successfully applied!")
 
         if res is None:
+            self.requestQueue.append(request)
             return True
 
         if res is True:
-            self.requestQueue.append(request)
+
+            self.incrementFiltersCounters(request)
 
         return res
 
 
     def upsertFilter(self, filter_object, type):
-        self.filter_dict[type] = filter_object
+        self.filterDict[type] = filter_object
         return True

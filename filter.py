@@ -21,6 +21,7 @@ class Filter:
         self.maxRequestLimit = maxRequestLimit
         self.operator = operator
         self.filterValue = filterValue
+        self.requestInWindow = 0
 
     def isApplicable(self, request):
         return self.extractCriteriaValue(request) == self.filterValue
@@ -29,18 +30,9 @@ class Filter:
     def extractCriteriaValue(self, request):
         pass
 
-    def apply(self, request, requestQueue):
+    def apply(self):
 
-        # if not self.isApplicable(request):
-        #     return True
-
-        totalRequestWithFilterValue = 0
-        for currentRequest in requestQueue:
-
-            if self.extractCriteriaValue(currentRequest) == self.filterValue:
-                totalRequestWithFilterValue += 1
-
-        if totalRequestWithFilterValue >= self.maxRequestLimit:
+        if self.requestInWindow >= self.maxRequestLimit:
             return False
 
         return True
