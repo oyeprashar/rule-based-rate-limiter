@@ -57,7 +57,6 @@ class RateLimiter():
         if len(self.filterDict) == 0:
             raise Exception("no filters to apply")
 
-
         res = None
         for filter_name in self.filterDict:
 
@@ -74,8 +73,6 @@ class RateLimiter():
                     res = res and currRes
                 else:
                     res = res or currRes
-
-            print(filter_name,"was successfully applied!")
 
         if res is None:
             self.requestQueue.append(request)

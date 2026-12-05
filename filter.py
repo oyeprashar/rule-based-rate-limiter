@@ -31,7 +31,6 @@ class Filter:
         pass
 
     def apply(self):
-
         if self.requestInWindow >= self.maxRequestLimit:
             return False
 
